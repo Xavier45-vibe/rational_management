@@ -33,6 +33,7 @@ Open [http://localhost:3000](http://localhost:3000) or [http://127.0.0.1:3000](h
 - `/profile` — update your account name
 - `/kyc` — submit basic customer details for internal review
 - `/admin/login` — dedicated administrator sign-in
+- `/admin/sign-up` — register an administrator account
 - `/admin` — restricted account directory and KYC review
 - `/sign-up` — create an account
 - `/login` — email/password sign-in
@@ -49,7 +50,7 @@ Transactions support expenses, income, and transfers. Existing finance data in b
 
 ## Customer identity and administrator access
 
-The KYC page collects a legal name, date of birth, phone number, and residential address for internal review. The workflow does not accept or store document uploads, verify identities against government or financial institution records, or request NIN/BVN values. Configure `ADMIN_EMAILS` with exact account email addresses to grant access to the separate `/admin` portal and related APIs. Administrators use the same account credentials through `/admin/login`; new registrations do not receive admin privileges. Any legacy document metadata or files created by older versions are not accessed or deleted by this application.
+The KYC page collects a legal name, date of birth, phone number, and residential address for internal review. The workflow does not accept or store document uploads, verify identities against government or financial institution records, or request NIN/BVN values. Configure `ADMIN_EMAILS` with exact account email addresses to grant access to the separate `/admin` portal and related APIs. Administrators can register through `/admin/sign-up` only when their email is allowlisted, then use `/admin/login`. The admin portal uses the same underlying authentication accounts; new registrations do not receive admin privileges unless their email is configured in `ADMIN_EMAILS`. Any legacy document metadata or files created by older versions are not accessed or deleted by this application.
 
 ## Checks
 
