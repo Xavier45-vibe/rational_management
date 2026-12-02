@@ -4,6 +4,13 @@ import { Pool } from "pg";
 const databaseUrl = process.env.DATABASE_URL;
 const secret = process.env.BETTER_AUTH_SECRET;
 const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+const vercelTrustedOrigins = [
+  process.env.VERCEL_URL,
+  process.env.VERCEL_BRANCH_URL,
+  process.env.VERCEL_PROJECT_PRODUCTION_URL,
+]
+  .filter((hostname): hostname is string => Boolean(hostname?.trim()))
+  .map((hostname) => `https://${hostname.trim()}`);
 
 if (!databaseUrl) {
   throw new Error("DATABASE_URL must be configured to use authentication.");
@@ -23,6 +30,7 @@ export const authOptions = {
   baseURL,
   trustedOrigins: [
     baseURL,
+    ...vercelTrustedOrigins,
     ...(baseURL === "http://localhost:3000" ? ["http://127.0.0.1:3000"] : []),
     ...(baseURL === "http://127.0.0.1:3000" ? ["http://localhost:3000"] : []),
   ],
