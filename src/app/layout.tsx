@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Morrow — Your money, your pace",
-  description: "A calmer way to keep track of your spending, budgets, and everyday money.",
+  description: "Track spending, budgets, and everyday money with Morrow.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

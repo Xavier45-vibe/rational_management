@@ -83,11 +83,11 @@ export function AuthPage({ mode, resetToken }: { mode: AuthMode; resetToken?: st
 
   return (
     <main className="auth-page">
-      <Link href="/" className="auth-back"><span>←</span> Back to Morrow</Link>
+      <Link href="/" className="auth-back">Back to Morrow</Link>
       <section className="auth-layout">
         <aside className="auth-story">
           <Link className="brand auth-brand" href="/">
-            <span className="brand-mark"><span /></span><span>morrow<span className="brand-period">.</span></span>
+            <span className="brand-mark"><span /></span><span>Morrow</span>
           </Link>
           <div className="auth-story-copy">
             <span className="auth-eyebrow"><span className="live-dot" /> A CALMER WAY TO KEEP TRACK</span>
@@ -109,10 +109,10 @@ export function AuthPage({ mode, resetToken }: { mode: AuthMode; resetToken?: st
               {mode === "login" && <div className="auth-options"><label className="remember-label"><input type="checkbox" /> <span>Remember me</span></label><Link href="/forgot-password">Forgot password?</Link></div>}
               {message && <p className="auth-message" role="status">{message}</p>}
               {errorMessage && <p className="auth-message auth-error" role="alert">{errorMessage}</p>}
-              <button className="primary-button auth-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "Please wait…" : content.button}<span>↗</span></button>
+              <button className="primary-button auth-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "Please wait…" : content.button}</button>
             </form>
             <div className="auth-switch">
-              {mode === "login" && <>New around here? <Link href="/sign-up">Create an account <span>↗</span></Link></>}
+              {mode === "login" && <>New around here? <Link href="/sign-up">Create an account</Link></>}
               {mode === "signup" && <>Already have a little space here? <Link href="/login">Log in</Link></>}
               {mode === "forgot" && <>Remembered it? <Link href="/login">Back to log in</Link></>}
               {mode === "reset" && <>Found your way back? <Link href="/login">Log in</Link></>}

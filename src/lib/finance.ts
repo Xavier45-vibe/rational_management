@@ -1,4 +1,4 @@
-export type CurrencyCode = "NGN" | "USD" | "GBP" | "EUR" | "GHS" | "KES" | "ZAR";
+export type CurrencyCode = "NGN";
 export type TransactionType = "Expense" | "Income" | "Transfer";
 export type Category = "Food & drink" | "Shopping" | "Home" | "Transport" | "Travel" | "Salary" | "Other";
 export type DateFormat = "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD";
@@ -40,16 +40,6 @@ export const defaultFinanceSettings: FinanceSettings = {
   decimalPlaces: 2,
 };
 
-export const currencyOptions: { code: CurrencyCode; label: string }[] = [
-  { code: "NGN", label: "NGN — Nigerian naira (₦)" },
-  { code: "USD", label: "USD — US dollar ($)" },
-  { code: "GBP", label: "GBP — British pound (£)" },
-  { code: "EUR", label: "EUR — Euro (€)" },
-  { code: "GHS", label: "GHS — Ghanaian cedi (₵)" },
-  { code: "KES", label: "KES — Kenyan shilling (KSh)" },
-  { code: "ZAR", label: "ZAR — South African rand (R)" },
-];
-
 export const transactionTypes: TransactionType[] = ["Expense", "Income", "Transfer"];
 
 export const categories: Category[] = [
@@ -66,16 +56,20 @@ export function isFinanceSettings(value: unknown): value is FinanceSettings {
   if (!value || typeof value !== "object") return false;
   const settings = value as Record<string, unknown>;
   return (
-    currencyOptions.some(({ code }) => code === settings.currency) &&
+    settings.currency === "NGN" &&
     ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"].includes(String(settings.dateFormat)) &&
     ["Monday", "Sunday"].includes(String(settings.weekStartsOn)) &&
     typeof settings.defaultAccount === "string" &&
+    settings.defaultAccount.length <= 40 &&
     typeof settings.openingBalance === "number" &&
     Number.isFinite(settings.openingBalance) &&
+    settings.openingBalance >= 0 &&
     typeof settings.monthlyBudget === "number" &&
     Number.isFinite(settings.monthlyBudget) &&
+    settings.monthlyBudget >= 0 &&
     typeof settings.monthlyIncomeGoal === "number" &&
     Number.isFinite(settings.monthlyIncomeGoal) &&
+    settings.monthlyIncomeGoal >= 0 &&
     (settings.decimalPlaces === 0 || settings.decimalPlaces === 2)
   );
 }
@@ -83,17 +77,36 @@ export function isFinanceSettings(value: unknown): value is FinanceSettings {
 export function isTransaction(value: unknown): value is Transaction {
   if (!value || typeof value !== "object") return false;
   const transaction = value as Record<string, unknown>;
+  const date = typeof transaction.date === "string" ? new Date(`${transaction.date}T00:00:00.000Z`) : null;
   return (
     typeof transaction.id === "string" &&
+    transaction.id.length > 0 &&
     typeof transaction.description === "string" &&
+    transaction.description.trim().length > 0 &&
+    transaction.description.length <= 60 &&
     categories.includes(transaction.category as Category) &&
     typeof transaction.date === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(transaction.date) &&
+    date !== null &&
+    Number.isFinite(date.getTime()) &&
+    date.toISOString().slice(0, 10) === transaction.date &&
     typeof transaction.amount === "number" &&
     Number.isFinite(transaction.amount) &&
     transaction.amount > 0 &&
     transactionTypes.includes(transaction.type as TransactionType) &&
-    typeof transaction.account === "string"
+    typeof transaction.account === "string" &&
+    transaction.account.trim().length > 0 &&
+    transaction.account.length <= 40
+  );
+}
+
+export function isFinanceData(value: unknown): value is FinanceData {
+  if (!value || typeof value !== "object") return false;
+  const data = value as Record<string, unknown>;
+  return (
+    isFinanceSettings(data.settings) &&
+    Array.isArray(data.transactions) &&
+    data.transactions.every(isTransaction)
   );
 }
 
