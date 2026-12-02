@@ -8,7 +8,6 @@ import { auth } from "@/lib/auth";
 import { getFinanceData } from "@/lib/finance-store";
 import { emptyKycProfile } from "@/lib/kyc";
 import { getKycProfile } from "@/lib/kyc-store";
-import { isKycStorageConfigured } from "@/lib/kyc-storage";
 
 export function FinancePage({ section }: { section: FinanceSection }) {
   return (
@@ -39,7 +38,6 @@ async function AuthenticatedFinancePage({
       accountId={session.user.id}
       initialFinanceData={financeData}
       initialKycProfile={kycProfile}
-      initialKycStorageConfigured={section === "KYC" && isKycStorageConfigured()}
       isAdmin={isAdminEmail(session.user.email)}
     />
   );

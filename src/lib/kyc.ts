@@ -1,15 +1,5 @@
 export type KycStatus = "not_started" | "pending" | "approved" | "rejected";
 export type KycReviewStatus = Exclude<KycStatus, "not_started">;
-export const kycDocumentTypes = ["receipt", "invoice", "proof_of_payment"] as const;
-export type KycDocumentType = (typeof kycDocumentTypes)[number];
-
-export type KycDocument = {
-  id: string;
-  type: KycDocumentType;
-  filename: string;
-  sizeBytes: number;
-  uploadedAt: string;
-};
 
 export type KycProfile = {
   legalName: string;
@@ -20,19 +10,12 @@ export type KycProfile = {
   reviewNote: string;
   submittedAt: string | null;
   reviewedAt: string | null;
-  documents: KycDocument[];
 };
 
 export type AdminKycUser = KycProfile & {
   userId: string;
   name: string;
   email: string;
-};
-
-export const kycDocumentLabels: Record<KycDocumentType, string> = {
-  receipt: "Receipts",
-  invoice: "Invoices",
-  proof_of_payment: "Proof of payment",
 };
 
 export const emptyKycProfile: KycProfile = {
@@ -44,7 +27,6 @@ export const emptyKycProfile: KycProfile = {
   reviewNote: "",
   submittedAt: null,
   reviewedAt: null,
-  documents: [],
 };
 
 export function isKycSubmission(value: unknown): value is Pick<KycProfile, "legalName" | "dateOfBirth" | "phone" | "address"> {

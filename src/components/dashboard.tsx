@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
-import { KycDocuments } from "@/components/kyc-documents";
 import { authClient } from "@/lib/auth-client";
 import {
   emptyKycProfile,
@@ -97,7 +96,6 @@ export function Dashboard({
   accountId,
   initialFinanceData,
   initialKycProfile,
-  initialKycStorageConfigured,
   isAdmin,
 }: {
   section: FinanceSection;
@@ -106,7 +104,6 @@ export function Dashboard({
   accountId: string;
   initialFinanceData: FinanceData | null;
   initialKycProfile: KycProfile;
-  initialKycStorageConfigured: boolean;
   isAdmin: boolean;
 }) {
   const router = useRouter();
@@ -602,18 +599,6 @@ export function Dashboard({
                       : "Your details have not been submitted yet."}</p>
                 {kycProfile.reviewNote && <p className="kyc-review-note"><strong>Review note:</strong> {kycProfile.reviewNote}</p>}
               </div>
-              <KycDocuments
-                documents={kycProfile.documents}
-                storageConfigured={initialKycStorageConfigured}
-                onRemoved={(documentId) => setKycProfile((current) => ({
-                  ...current,
-                  documents: current.documents.filter((document) => document.id !== documentId),
-                  status: current.status === "not_started" ? "not_started" : "pending",
-                  reviewNote: current.status === "not_started"
-                    ? current.reviewNote
-                    : "A previously stored KYC document was removed.",
-                }))}
-              />
               <form className="settings-card kyc-form" onSubmit={saveKyc}>
                 <label className="setting-field">Legal name
                   <input value={kycProfile.legalName} onChange={(event) => setKycProfile((current) => ({ ...current, legalName: event.target.value }))} autoComplete="name" maxLength={120} required />

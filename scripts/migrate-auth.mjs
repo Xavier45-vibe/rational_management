@@ -41,22 +41,6 @@ try {
       updated_at timestamptz NOT NULL DEFAULT now()
     )
   `);
-  await authDatabase.query(`
-    CREATE TABLE IF NOT EXISTS morrow_compliance.kyc_documents (
-      id text PRIMARY KEY,
-      user_id text NOT NULL REFERENCES morrow_auth."user"(id) ON DELETE RESTRICT,
-      document_type text NOT NULL CHECK (document_type IN ('receipt', 'invoice', 'proof_of_payment')),
-      original_filename varchar(180) NOT NULL,
-      content_type text NOT NULL CHECK (content_type IN ('application/pdf', 'image/jpeg', 'image/png')),
-      size_bytes integer NOT NULL CHECK (size_bytes BETWEEN 1 AND 5242880),
-      object_key text NOT NULL UNIQUE,
-      created_at timestamptz NOT NULL DEFAULT now()
-    )
-  `);
-  await authDatabase.query(`
-    CREATE INDEX IF NOT EXISTS kyc_documents_user_type_idx
-    ON morrow_compliance.kyc_documents (user_id, document_type)
-  `);
   console.log("Authentication, finance, and KYC tables are ready.");
 } finally {
   await authDatabase.end();

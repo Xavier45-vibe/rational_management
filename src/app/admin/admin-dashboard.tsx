@@ -6,20 +6,16 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { authClient } from "@/lib/auth-client";
 import {
-  kycDocumentLabels,
   type AdminKycUser,
-  type KycDocument,
   type KycReviewStatus,
 } from "@/lib/kyc";
 
 function AdminUserRow({
   user,
   onReviewed,
-  onDocumentRemoved,
 }: {
   user: AdminKycUser;
   onReviewed: (userId: string, status: KycReviewStatus, reviewNote: string) => void;
-  onDocumentRemoved: (userId: string, documentId: string) => void;
 }) {
   const [status, setStatus] = useState<KycReviewStatus>(
     user.status === "not_started" ? "pending" : user.status,
@@ -27,8 +23,6 @@ function AdminUserRow({
   const [reviewNote, setReviewNote] = useState(user.reviewNote);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [documentError, setDocumentError] = useState("");
-  const [deletingDocumentId, setDeletingDocumentId] = useState("");
 
   async function saveReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,22 +46,6 @@ function AdminUserRow({
     }
   }
 
-  async function deleteDocument(document: KycDocument) {
-    if (!window.confirm(`Permanently delete "${document.filename}"?`)) return;
-    setDeletingDocumentId(document.id);
-    setDocumentError("");
-    try {
-      const response = await fetch(`/api/kyc/documents/${document.id}`, { method: "DELETE" });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error || `The server returned ${response.status}.`);
-      onDocumentRemoved(user.userId, document.id);
-    } catch (cause) {
-      setDocumentError(cause instanceof Error ? cause.message : "Unable to delete this document.");
-    } finally {
-      setDeletingDocumentId("");
-    }
-  }
-
   return (
     <article className="admin-user-card">
       <div className="admin-user-identity">
@@ -81,19 +59,6 @@ function AdminUserRow({
         <div><dt>Phone</dt><dd>{user.phone || "Not submitted"}</dd></div>
         <div><dt>Residential address</dt><dd>{user.address || "Not submitted"}</dd></div>
       </dl>
-      <section className="admin-document-list" aria-label="Uploaded customer documents">
-        <h3>Supporting documents</h3>
-        {user.documents.length ? user.documents.map((document) => (
-          <div className="admin-document-row" key={document.id}>
-            <div><strong>{kycDocumentLabels[document.type]}</strong><span>{document.filename} · {Math.max(1, Math.round(document.sizeBytes / 1024))} KB</span></div>
-            <a className="secondary-button" href={`/api/kyc/documents/${document.id}`}>Download</a>
-            <button className="secondary-button" type="button" disabled={deletingDocumentId === document.id} onClick={() => deleteDocument(document)}>
-              {deletingDocumentId === document.id ? "Deleting…" : "Delete"}
-            </button>
-          </div>
-        )) : <p className="admin-empty">No supporting documents uploaded.</p>}
-        {documentError && <p className="admin-error" role="alert">{documentError}</p>}
-      </section>
       {user.status !== "not_started" && (
         <form className="admin-review-form" onSubmit={saveReview}>
           <label className="setting-field">Review status
@@ -127,7 +92,7 @@ export function AdminDashboard({ initialUsers }: { initialUsers: AdminKycUser[] 
       setSignOutError(error.message || "The sign-out request failed.");
       return;
     }
-    router.replace("/login");
+    router.replace("/admin/login");
     router.refresh();
   }
 
@@ -137,27 +102,13 @@ export function AdminDashboard({ initialUsers }: { initialUsers: AdminKycUser[] 
       : user));
   }
 
-  function removeDocument(userId: string, documentId: string) {
-    setUsers((current) => current.map((user) => user.userId === userId
-      ? {
-        ...user,
-        documents: user.documents.filter((document) => document.id !== documentId),
-        status: user.status === "not_started" ? "not_started" : "pending",
-        reviewNote: user.status === "not_started"
-          ? user.reviewNote
-          : "A KYC document was removed. Please upload a replacement and resubmit.",
-      }
-      : user));
-  }
-
   return (
     <main className="admin-shell">
       <header className="admin-topbar">
         <Link className="brand" href="/">
-          <span className="brand-mark"><span /></span><span>Morrow</span>
+          <span className="brand-mark"><span /></span><span>Morrow Admin</span>
         </Link>
         <div className="admin-topbar-actions">
-          <Link className="secondary-button" href="/admin/settings">Admin settings</Link>
           <Link className="secondary-button" href="/">Back to Morrow</Link>
           <button className="signout-button" type="button" onClick={signOut}>Sign out</button>
         </div>
@@ -176,7 +127,7 @@ export function AdminDashboard({ initialUsers }: { initialUsers: AdminKycUser[] 
         <section className="admin-users" aria-labelledby="admin-users-title">
           <div className="admin-users-heading"><div><span className="section-kicker">CUSTOMER DIRECTORY</span><h2 id="admin-users-title">Accounts &amp; identity reviews</h2></div><span>{users.length} accounts</span></div>
           {users.length ? users.map((user) => (
-            <AdminUserRow key={user.userId} user={user} onReviewed={updateReview} onDocumentRemoved={removeDocument} />
+            <AdminUserRow key={user.userId} user={user} onReviewed={updateReview} />
           )) : <p className="admin-empty">No customer accounts yet.</p>}
           <p className="kyc-disclaimer">KYC statuses record an internal review only. They do not confirm identity against government or financial institution records.</p>
         </section>

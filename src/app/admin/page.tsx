@@ -18,7 +18,7 @@ export default async function AdminPage() {
 async function AuthenticatedAdminPage() {
   await connection();
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  if (!session) redirect("/admin/login");
   if (!isAdminEmail(session.user.email)) redirect("/");
   const users = await getAdminKycUsers();
   return <AdminDashboard initialUsers={users} />;
