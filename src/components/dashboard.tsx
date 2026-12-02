@@ -96,7 +96,6 @@ export function Dashboard({
   accountId,
   initialFinanceData,
   initialKycProfile,
-  isAdmin,
 }: {
   section: FinanceSection;
   accountName: string;
@@ -104,7 +103,6 @@ export function Dashboard({
   accountId: string;
   initialFinanceData: FinanceData | null;
   initialKycProfile: KycProfile;
-  isAdmin: boolean;
 }) {
   const router = useRouter();
   const storageKey = `morrow-finance-v1:${accountEmail.toLowerCase()}`;
@@ -422,12 +420,6 @@ export function Dashboard({
               {item.label === "Transactions" && <span className="nav-count">{transactions.length}</span>}
             </Link>
           ))}
-          {isAdmin && (
-            <Link className="nav-link" href="/admin">
-              <Icon name="users" size={19} />
-              <span>Admin</span>
-            </Link>
-          )}
         </nav>
 
         <div className="sidebar-bottom">

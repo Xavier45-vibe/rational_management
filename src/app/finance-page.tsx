@@ -3,7 +3,6 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Dashboard, type FinanceSection } from "@/components/dashboard";
-import { isAdminEmail } from "@/lib/admin";
 import { auth } from "@/lib/auth";
 import { getFinanceData } from "@/lib/finance-store";
 import { emptyKycProfile } from "@/lib/kyc";
@@ -38,7 +37,6 @@ async function AuthenticatedFinancePage({
       accountId={session.user.id}
       initialFinanceData={financeData}
       initialKycProfile={kycProfile}
-      isAdmin={isAdminEmail(session.user.email)}
     />
   );
 }

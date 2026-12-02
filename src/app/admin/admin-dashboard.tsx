@@ -109,7 +109,7 @@ export function AdminDashboard({ initialUsers }: { initialUsers: AdminKycUser[] 
           <span className="brand-mark"><span /></span><span>Morrow Admin</span>
         </Link>
         <div className="admin-topbar-actions">
-          <Link className="secondary-button" href="/">Back to Morrow</Link>
+          <Link className="secondary-button" href="/">Visit website</Link>
           <button className="signout-button" type="button" onClick={signOut}>Sign out</button>
         </div>
       </header>
