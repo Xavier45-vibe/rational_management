@@ -1602,6 +1602,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 @media (max-width: 620px) {
   .sidebar { border-bottom-color: var(--surface-high); background: var(--surface-low); }
+  .sidebar .nav-link:not(.active) { color: #344a3d; }
+  .sidebar .nav-link:not(.active) svg { color: #52695d; }
+  .sidebar .nav-link:not(.active) .nav-count { color: #53685c; }
+  .sidebar .nav-link.active .nav-count { color: #e1f4d6; }
   .topbar { background: rgb(244 247 244 / 96%); }
   .admin-sidebar { border-bottom-color: var(--surface-high); background: var(--surface-low); }
   .auth-story { background: var(--surface-low); }
