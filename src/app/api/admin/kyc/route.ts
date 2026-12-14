@@ -1,37 +1,35 @@
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
-import { isAdminEmail } from "@/lib/admin";
-import { isKycReview } from "@/lib/kyc";
-import { reviewKycProfile } from "@/lib/kyc-store";
+import { z } from "zod";
+import { authorizeAdmin } from "@/lib/admin";
+import { readValidatedJson } from "@/lib/admin-api";
+import { writeAdminAudit } from "@/lib/admin-store";
+import { getKycProfile, reviewKycProfile } from "@/lib/kyc-store";
+
+const reviewSchema = z.object({
+  userId: z.string().min(1).max(128),
+  status: z.enum(["pending", "approved", "rejected"]),
+  reviewNote: z.string().max(500),
+});
 
 export async function PATCH(request: Request) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    return Response.json({ error: "Sign in to continue." }, { status: 401 });
-  }
-  if (!isAdminEmail(session.user.email)) {
-    return Response.json({ error: "Admin access is not enabled for this account." }, { status: 403 });
-  }
-
-  const body = await request.text();
-  if (new TextEncoder().encode(body).byteLength > 4096) {
-    return Response.json({ error: "The KYC review request is too large." }, { status: 413 });
-  }
-  let review: unknown;
+  const access = await authorizeAdmin(request, "kyc.review");
+  if (access.response) return access.response;
+  const body = await readValidatedJson(request, reviewSchema, 4096);
+  if (!body.ok) return body.response;
   try {
-    review = JSON.parse(body);
-  } catch {
-    return Response.json({ error: "The KYC review request is not valid JSON." }, { status: 400 });
-  }
-  if (!isKycReview(review)) {
-    return Response.json({ error: "Check the selected customer, status, and review note." }, { status: 400 });
-  }
-
-  try {
-    const updated = await reviewKycProfile(review.userId, review.status, review.reviewNote);
+    const before = await getKycProfile(body.data.userId);
+    const updated = await reviewKycProfile(body.data.userId, body.data.status, body.data.reviewNote);
     if (!updated) {
       return Response.json({ error: "This customer has not submitted a KYC profile." }, { status: 404 });
     }
+    await writeAdminAudit({
+      principal: access.principal,
+      request,
+      action: "kyc.reviewed",
+      resourceType: "customer_kyc",
+      resourceId: body.data.userId,
+      beforeValue: { status: before.status, reviewNote: before.reviewNote },
+      afterValue: { status: body.data.status, reviewNote: body.data.reviewNote },
+    });
     return Response.json({ ok: true });
   } catch (error) {
     console.error("Unable to update admin KYC review:", error);

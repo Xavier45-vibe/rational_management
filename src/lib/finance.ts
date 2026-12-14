@@ -1,6 +1,6 @@
 export type CurrencyCode = "NGN";
 export type TransactionType = "Expense" | "Income" | "Transfer";
-export type Category = "Food & drink" | "Shopping" | "Home" | "Transport" | "Travel" | "Salary" | "Other";
+export type Category = string;
 export type DateFormat = "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD";
 
 export type Transaction = {
@@ -84,7 +84,9 @@ export function isTransaction(value: unknown): value is Transaction {
     typeof transaction.description === "string" &&
     transaction.description.trim().length > 0 &&
     transaction.description.length <= 60 &&
-    categories.includes(transaction.category as Category) &&
+    typeof transaction.category === "string" &&
+    transaction.category.trim().length > 0 &&
+    transaction.category.length <= 80 &&
     typeof transaction.date === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(transaction.date) &&
     date !== null &&

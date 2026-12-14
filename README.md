@@ -13,6 +13,18 @@ A responsive Next.js expense tracker with PostgreSQL-backed authentication, per-
 
 The database user needs permission to create all three schemas and their tables. No existing public tables are modified. No admin accounts are enabled until `ADMIN_EMAILS` is configured.
 
+## Set up the Super Admin allowlist in Vercel
+
+1. Open the Vercel dashboard and select the Morrow project.
+2. Go to **Settings → Environment Variables** and choose **Add New**.
+3. Set **Key** to `ADMIN_EMAILS`.
+4. Set **Value** to the exact email address for the first Super Admin, for example `admin@example.com`. For multiple addresses, separate them with commas, such as `admin@example.com,finance@example.com`.
+5. Select the environments where the allowlist should apply (usually **Production**, and optionally **Preview** and **Development**) and save.
+6. Redeploy the project so the new environment variable is loaded.
+7. The allowlisted person registers at `/admin/sign-up`, opens the verification email, then signs in at `/admin/login`. Super Admin access is provisioned after the email is verified; authenticator setup is required before entering the admin workspace.
+
+Admin registration and verification email require `SMTP_URL` and `EMAIL_FROM` to be configured in the same Vercel project. Do not put an email password or SMTP credential in `ADMIN_EMAILS`; those belong only in the corresponding secret environment variable.
+
 ## Run locally
 
 From Command Prompt in the project folder:

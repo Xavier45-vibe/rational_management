@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { authClient } from "@/lib/auth-client";
+import { ActivityPrivacySettings, ActivityTracker } from "@/components/activity-tracker";
 import {
   emptyKycProfile,
   type KycProfile,
@@ -45,7 +46,7 @@ const navItems = [
   { label: "Settings", href: "/settings", icon: "settings" as const },
 ];
 
-const categoryColors: Record<Category, string> = {
+const categoryColors: Record<string, string> = {
   "Food & drink": "peach",
   Shopping: "lilac",
   Home: "mint",
@@ -55,7 +56,7 @@ const categoryColors: Record<Category, string> = {
   Other: "blue",
 };
 
-const categoryIcons: Record<Category, React.ComponentProps<typeof Icon>["name"]> = {
+const categoryIcons: Record<string, React.ComponentProps<typeof Icon>["name"]> = {
   "Food & drink": "coffee",
   Shopping: "cart",
   Home: "home",
@@ -95,6 +96,7 @@ export function Dashboard({
   accountEmail,
   accountId,
   initialFinanceData,
+  financeVersion,
   initialKycProfile,
 }: {
   section: FinanceSection;
@@ -102,11 +104,13 @@ export function Dashboard({
   accountEmail: string;
   accountId: string;
   initialFinanceData: FinanceData | null;
+  financeVersion: string | null;
   initialKycProfile: KycProfile;
 }) {
   const router = useRouter();
   const storageKey = `morrow-finance-v1:${accountEmail.toLowerCase()}`;
   const [transactions, setTransactions] = useState<Transaction[]>(initialFinanceData?.transactions ?? []);
+  const [expenseCategories, setExpenseCategories] = useState<string[]>(categories);
   const [settings, setSettings] = useState<FinanceSettings>(initialFinanceData?.settings ?? defaultFinanceSettings);
   const [settingsDraft, setSettingsDraft] = useState<FinanceSettings>(initialFinanceData?.settings ?? defaultFinanceSettings);
   const [kycProfile, setKycProfile] = useState(initialKycProfile ?? emptyKycProfile);
@@ -114,6 +118,7 @@ export function Dashboard({
   const hasLoadedFinance = useRef(false);
   const legacyStorageKey = useRef<string | null>(null);
   const saveRevision = useRef(0);
+  const financeVersionRef = useRef(financeVersion);
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -125,6 +130,23 @@ export function Dashboard({
   const [notice, setNotice] = useState("");
   const [today] = useState(() => localDateString());
   const activeNav = section;
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/categories")
+      .then(async (response) => {
+        const result = await response.json() as { categories?: { name: string }[]; error?: string };
+        if (!response.ok) throw new Error(result.error || `The server returned ${response.status}.`);
+        return result.categories ?? [];
+      })
+      .then((items) => {
+        if (active && items.length) setExpenseCategories(items.map((item) => item.name));
+      })
+      .catch((error: unknown) => {
+        if (active) setNotice(error instanceof Error ? `Couldn't load expense categories: ${error.message}` : "Couldn't load expense categories.");
+      });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -164,21 +186,24 @@ export function Dashboard({
     }
 
     const revision = ++saveRevision.current;
-    const snapshot = JSON.stringify({
+    const snapshot = {
       userId: accountId,
       data: { settings, transactions },
-    });
+    };
     setNotice("Saving to your account...");
     financeSaveQueue = financeSaveQueue
       .then(async () => {
         const response = await fetch("/api/finance", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: snapshot,
+          body: JSON.stringify({ ...snapshot, version: financeVersionRef.current }),
         });
+        const result = await response.json() as { version?: string; error?: string };
         if (!response.ok) {
-          throw new Error(`The server returned ${response.status}.`);
+          throw new Error(result.error || `The server returned ${response.status}.`);
         }
+        if (!result.version) throw new Error("The server did not confirm the saved data version.");
+        financeVersionRef.current = result.version;
         if (revision !== saveRevision.current) return;
         if (legacyStorageKey.current) {
           try {
@@ -239,7 +264,7 @@ export function Dashboard({
       .reduce((total, transaction) => total + transaction.amount, 0),
   );
   const maxWeeklySpending = Math.max(...weeklySpending, 1);
-  const categorySpending = categories
+  const categorySpending = [...new Set([...expenseCategories, ...transactions.map((transaction) => transaction.category)])]
     .filter((category) => category !== "Salary")
     .map((category) => ({
       category,
@@ -282,7 +307,7 @@ export function Dashboard({
       !description ||
       !Number.isFinite(amount) ||
       amount <= 0 ||
-      !categories.includes(category) ||
+      !expenseCategories.includes(category) ||
       !transactionTypes.includes(type) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       !account
@@ -380,6 +405,15 @@ export function Dashboard({
 
   async function signOut() {
     try {
+      const activitySessionId = window.sessionStorage.getItem("morrow-activity-session");
+      if (activitySessionId) {
+        await fetch("/api/activity/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "end", sessionId: activitySessionId, reason: "logout" }),
+        });
+        window.sessionStorage.removeItem("morrow-activity-session");
+      }
       const { error } = await authClient.signOut();
       if (error) throw new Error(error.message);
       router.replace("/login");
@@ -401,6 +435,7 @@ export function Dashboard({
 
   return (
     <main className="app-shell" id="overview">
+      <ActivityTracker />
       <aside className="sidebar">
         <Link className="brand" href="/" aria-label="Morrow home">
           <span className="brand-mark"><span /></span>
@@ -428,6 +463,7 @@ export function Dashboard({
             <strong>Know where it goes</strong>
             <p>Explore your spending patterns and monthly reports.</p>
             <Link className="insights-link" href="/reports">Explore insights</Link>
+            <Link className="insights-link" href="/feedback">Share feedback</Link>
           </div>
           <div className="profile-link">
             <Link className="profile-identity" href="/profile" aria-label="Open profile">
@@ -445,7 +481,7 @@ export function Dashboard({
           <div className="topbar-actions">
             {(section === "Overview" || section === "Transactions") && <label className="search-box">
               <Icon name="search" size={17} />
-              <input aria-label="Search transactions" placeholder="Search transactions" value={query} onChange={(event) => { setQuery(event.target.value); if (section !== "Transactions") router.push("/transactions"); }} />
+              <input aria-label="Search transactions" data-activity-search="transaction.search" placeholder="Search transactions" value={query} onChange={(event) => { setQuery(event.target.value); if (section !== "Transactions") router.push("/transactions"); }} />
               <kbd>⌘ K</kbd>
             </label>}
             <div className="notification-wrap">
@@ -475,7 +511,7 @@ export function Dashboard({
                 </section>
               )}
             </div>
-            <button className="mobile-add" type="button" onClick={() => setModalOpen(true)} aria-label="Add expense"><Icon name="plus" size={19} /></button>
+            <button className="mobile-add" type="button" data-activity-action="transaction.create.open" onClick={() => setModalOpen(true)} aria-label="Add expense"><Icon name="plus" size={19} /></button>
           </div>
         </header>
 
@@ -546,10 +582,11 @@ export function Dashboard({
                   <p>Your transactions and settings are saved to your account in PostgreSQL and can be accessed across devices.</p>
                   <p className="settings-data-count">{transactions.length} transaction{transactions.length === 1 ? "" : "s"} in your account</p>
                   <div className="settings-export-actions">
-                    <button className="primary-button" type="button" onClick={exportCsv}>Export CSV</button>
+                    <button className="primary-button" type="button" data-activity-action="transaction.export.csv" onClick={exportCsv}>Export CSV</button>
                     <button className="secondary-button" type="button" onClick={exportJson}>Download JSON backup</button>
                   </div>
                 </section>
+                <ActivityPrivacySettings />
               </div>
               <button className="primary-button settings-save-button" type="button" onClick={saveSettings}>Save settings</button>
             </section>
@@ -614,14 +651,14 @@ export function Dashboard({
                 <span className="section-kicker">YOUR ACTIVITY</span>
                 <div className="page-heading-row">
                   <div><h1 id="transactions-title">Transactions</h1><p>Review and search your recorded income and spending.</p></div>
-                  <button className="primary-button" type="button" onClick={() => setModalOpen(true)}><Icon name="plus" size={17} /> Add transaction</button>
+                  <button className="primary-button" type="button" data-activity-action="transaction.create.open" onClick={() => setModalOpen(true)}><Icon name="plus" size={17} /> Add transaction</button>
                 </div>
               </div>
               <section className="transactions-card transactions-full">
                 <div className="transaction-table-head"><span>TRANSACTION</span><span>TYPE / CATEGORY</span><span>ACCOUNT</span><span>DATE</span><span>AMOUNT</span><span /></div>
                 {filteredTransactions.length ? filteredTransactions.map((transaction) => (
                   <div className="transaction-row" key={transaction.id}>
-                    <div className="transaction-merchant"><span className={`transaction-icon ${categoryColors[transaction.category]}`}><Icon name={categoryIcons[transaction.category]} size={18} /></span><strong>{transaction.description}</strong></div>
+                    <div className="transaction-merchant"><span className={`transaction-icon ${categoryColors[transaction.category] ?? "blue"}`}><Icon name={categoryIcons[transaction.category] ?? "more"} size={18} /></span><strong>{transaction.description}</strong></div>
                     <span className="transaction-category">{transaction.type} · {transaction.category}</span>
                     <span className="transaction-account">{transaction.account}</span>
                     <span className="transaction-date">{formatDate(transaction.date, settings.dateFormat)}</span>
@@ -643,7 +680,7 @@ export function Dashboard({
               </div>
               <section className="budget-card budget-page-card">
                 <div className="budget-progress">
-                  <div className="progress-ring" role="img" aria-label={`${Math.round(budgetPercent)} percent of monthly budget used`} style={{ background: `conic-gradient(#62b39a 0 ${budgetPercent}%, #ecf1ec ${budgetPercent}% 100%)` }}><div><strong>{Math.round(budgetPercent)}<span>%</span></strong><small>used so far</small></div></div>
+                  <div className="progress-ring" role="img" aria-label={`${Math.round(budgetPercent)} percent of monthly budget used`} style={{ background: `conic-gradient(var(--brand-primary) 0 ${budgetPercent}%, var(--surface-container) ${budgetPercent}% 100%)` }}><div><strong>{Math.round(budgetPercent)}<span>%</span></strong><small>used so far</small></div></div>
                   <div className="budget-total"><span>Spent this month</span><strong>{formatMoney(spentThisMonth, settings)}</strong><small>of {formatMoney(settings.monthlyBudget, settings)}</small></div>
                 </div>
                 <div className="budget-status"><span className="status-icon"><Icon name="check" size={15} /></span><span>{spentThisMonth <= settings.monthlyBudget ? "Within budget" : "Budget exceeded"}<span className="status-note">{settings.monthlyBudget > 0 ? `${formatMoney(Math.abs(settings.monthlyBudget - spentThisMonth), settings)} ${spentThisMonth <= settings.monthlyBudget ? "remaining this month." : "over this month's limit."}` : "Set a monthly budget in Settings."}</span></span></div>
@@ -692,7 +729,7 @@ export function Dashboard({
               <h1>A clearer kind of <span>money.</span></h1>
               <p className="welcome-subtitle">A little check-in with your finances.</p>
             </div>
-            <button className="primary-button add-expense-button" type="button" onClick={() => setModalOpen(true)}>
+            <button className="primary-button add-expense-button" type="button" data-activity-action="transaction.create.open" onClick={() => setModalOpen(true)}>
               <Icon name="plus" size={18} /> Add expense
             </button>
           </section>
@@ -751,7 +788,7 @@ export function Dashboard({
                 <button className="more-button" type="button" aria-label="Budget options" onClick={() => setNotice("Budget options")}><Icon name="more" size={19} /></button>
               </div>
               <div className="budget-progress">
-                <div className="progress-ring" role="img" aria-label={`${Math.round(budgetPercent)} percent of monthly budget used`} style={{ background: `conic-gradient(#62b39a 0 ${budgetPercent}%, #ecf1ec ${budgetPercent}% 100%)` }}><div><strong>{Math.round(budgetPercent)}<span>%</span></strong><small>used so far</small></div></div>
+                <div className="progress-ring" role="img" aria-label={`${Math.round(budgetPercent)} percent of monthly budget used`} style={{ background: `conic-gradient(var(--brand-primary) 0 ${budgetPercent}%, var(--surface-container) ${budgetPercent}% 100%)` }}><div><strong>{Math.round(budgetPercent)}<span>%</span></strong><small>used so far</small></div></div>
                 <div className="budget-total"><span>You&apos;ve spent</span><strong>{formatMoney(spentThisMonth, settings)}</strong><small>of {formatMoney(settings.monthlyBudget, settings)}</small></div>
               </div>
               <div className="budget-status"><span className="status-icon"><Icon name="check" size={15} /></span><span>{spentThisMonth <= settings.monthlyBudget ? "Right on track" : "Budget exceeded"}<span className="status-note">{settings.monthlyBudget > 0 ? `${formatMoney(Math.abs(settings.monthlyBudget - spentThisMonth), settings)} ${spentThisMonth <= settings.monthlyBudget ? "left in this month's budget." : "over this month's budget."}` : "Set a monthly budget in Settings."}</span></span></div>
@@ -767,7 +804,7 @@ export function Dashboard({
             <div className="transaction-table-head"><span>TRANSACTION</span><span>TYPE / CATEGORY</span><span>ACCOUNT</span><span>DATE</span><span>AMOUNT</span><span /></div>
             {filteredTransactions.length ? filteredTransactions.map((transaction) => (
               <div className="transaction-row" key={transaction.id}>
-                <div className="transaction-merchant"><span className={`transaction-icon ${categoryColors[transaction.category]}`}><Icon name={categoryIcons[transaction.category]} size={18} /></span><strong>{transaction.description}</strong></div>
+                <div className="transaction-merchant"><span className={`transaction-icon ${categoryColors[transaction.category] ?? "blue"}`}><Icon name={categoryIcons[transaction.category] ?? "more"} size={18} /></span><strong>{transaction.description}</strong></div>
                 <span className="transaction-category">{transaction.type} · {transaction.category}</span>
                 <span className="transaction-account">{transaction.account}</span>
                 <span className="transaction-date">{formatDate(transaction.date, settings.dateFormat)}</span>
@@ -797,11 +834,11 @@ export function Dashboard({
                 <label className="field-label">Type<select name="type" defaultValue="Expense">{transactionTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
               </div>
               <div className="form-row">
-                <label className="field-label">Category<select name="category" defaultValue="Food & drink">{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
+                <label className="field-label">Category<select name="category" defaultValue={expenseCategories[0] ?? "Other"}>{expenseCategories.map((category) => <option key={category}>{category}</option>)}</select></label>
                 <label className="field-label">Date<input name="date" type="date" defaultValue={today} required /></label>
               </div>
               <label className="field-label">Account<input name="account" defaultValue={settings.defaultAccount} required maxLength={40} /></label>
-              <button className="primary-button modal-submit" type="submit"><Icon name="plus" size={17} /> Save transaction</button>
+              <button className="primary-button modal-submit" type="submit" data-activity-action="transaction.create.submit"><Icon name="plus" size={17} /> Save transaction</button>
               <p className="modal-note"><Icon name="lock" size={14} /> Saved to your account.</p>
             </form>
           </section>

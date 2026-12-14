@@ -2,11 +2,15 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { isKycSubmission } from "@/lib/kyc";
 import { getKycProfile, submitKycProfile } from "@/lib/kyc-store";
+import { isCustomerSuspended } from "@/lib/admin-store";
 
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
     return Response.json({ error: "Sign in to view your KYC profile." }, { status: 401 });
+  }
+  if (await isCustomerSuspended(session.user.id)) {
+    return Response.json({ error: "This account is suspended. Contact Morrow support." }, { status: 403 });
   }
   return Response.json(await getKycProfile(session.user.id));
 }
@@ -15,6 +19,9 @@ export async function PUT(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
     return Response.json({ error: "Sign in to submit your KYC profile." }, { status: 401 });
+  }
+  if (await isCustomerSuspended(session.user.id)) {
+    return Response.json({ error: "This account is suspended. Contact Morrow support." }, { status: 403 });
   }
 
   const body = await request.text();

@@ -4,9 +4,10 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Dashboard, type FinanceSection } from "@/components/dashboard";
 import { auth } from "@/lib/auth";
-import { getFinanceData } from "@/lib/finance-store";
+import { getFinanceSnapshot } from "@/lib/finance-store";
 import { emptyKycProfile } from "@/lib/kyc";
 import { getKycProfile } from "@/lib/kyc-store";
+import { isCustomerSuspended } from "@/lib/admin-store";
 
 export function FinancePage({ section }: { section: FinanceSection }) {
   return (
@@ -24,7 +25,8 @@ async function AuthenticatedFinancePage({
   await connection();
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
-  const financeData = await getFinanceData(session.user.id);
+  if (await isCustomerSuspended(session.user.id)) redirect("/account-suspended");
+  const financeSnapshot = await getFinanceSnapshot(session.user.id);
   const kycProfile = section === "KYC"
     ? await getKycProfile(session.user.id)
     : emptyKycProfile;
@@ -35,7 +37,8 @@ async function AuthenticatedFinancePage({
       accountName={session.user.name || session.user.email.split("@")[0] || "My account"}
       accountEmail={session.user.email}
       accountId={session.user.id}
-      initialFinanceData={financeData}
+      initialFinanceData={financeSnapshot.data}
+      financeVersion={financeSnapshot.version}
       initialKycProfile={kycProfile}
     />
   );
