@@ -1317,12 +1317,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .brand-mark span { border-color: #91d1b9; }
 .side-nav { gap: 5px; }
 .nav-caption { color: #737e76; }
-.nav-link { border-radius: 8px; color: #56685b; }
-.nav-link svg { color: #68776e; }
-.nav-link:hover { background: var(--surface-container); color: var(--ink); }
-.nav-link.active { background: #e8f1ec; box-shadow: inset 3px 0 var(--brand-secondary); color: #2f7568; }
-.nav-link.active svg { color: var(--brand-secondary); }
-.nav-count { color: #68776e; }
+.sidebar .nav-link { border-radius: 8px; color: #000; }
+.sidebar .nav-link svg { color: #52695d; }
+.sidebar .nav-link:hover { background: var(--surface-container); color: #000; }
+.sidebar .nav-link.active { background: #e8f1ec; box-shadow: inset 3px 0 var(--brand-secondary); color: #000; }
+.sidebar .nav-link.active svg { color: #2f7568; }
+.sidebar .nav-link .nav-count { color: #000; }
 .upgrade-card { border-color: var(--surface-high); border-radius: 12px; background: #fff; box-shadow: none; }
 .upgrade-icon { background: #e8f4ef; color: var(--brand-primary); }
 .upgrade-card p { color: var(--muted); }
@@ -1602,10 +1602,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 @media (max-width: 620px) {
   .sidebar { border-bottom-color: var(--surface-high); background: var(--surface-low); }
-  .sidebar .nav-link:not(.active) { color: #344a3d; }
-  .sidebar .nav-link:not(.active) svg { color: #52695d; }
-  .sidebar .nav-link:not(.active) .nav-count { color: #53685c; }
-  .sidebar .nav-link.active .nav-count { color: #e1f4d6; }
   .topbar { background: rgb(244 247 244 / 96%); }
   .admin-sidebar { border-bottom-color: var(--surface-high); background: var(--surface-low); }
   .auth-story { background: var(--surface-low); }
